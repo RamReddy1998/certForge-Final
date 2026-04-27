@@ -1,0 +1,54 @@
+/* --- ARCHITECTURE & STUDY STYLES --- */
+
+:root {
+  --arch-bg:     #0a0c10;
+  --arch-bg2:    #0f1117;
+  --arch-bg3:    #161b27;
+  --arch-surf:   #1a2035;
+  --arch-tx:     #e8edf8;
+  --arch-tx2:    #9aaac8;
+  --arch-tx3:    #5f718f;
+  --arch-orange: #ff9500;
+  --arch-blue:   #349af7;
+  --arch-green:  #34d58a;
+  --arch-purple: #b06aff;
+}
+
+.arch-scope {
+  --bg: var(--arch-bg);
+  --bg2: var(--arch-bg2);
+  --bg3: var(--arch-bg3);
+  --surf: var(--arch-surf);
+  --tx: var(--arch-tx);
+  --tx2: var(--arch-tx2);
+  --tx3: var(--arch-tx3);
+  --primary: var(--arch-blue);
+}
+
+/* Common Card & Layout Utilities */
+.arch-card-gradient {
+  background: linear-gradient(160deg, var(--arch-bg3) 0%, var(--arch-surf) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.arch-text-gradient {
+  background: linear-gradient(to right, #fff, #94a3b8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Animations */
+.animate-in {
+  animation-duration: 0.5s;
+  animation-fill-mode: both;
+}
+
+.fade-in { animation-name: archFadeIn; }
+.zoom-in { animation-name: archZoomIn; }
+.slide-in-from-top-2 { animation-name: archSlideInTop; }
+.slide-in-from-right-4 { animation-name: archSlideInRight; }
+
+@keyframes archFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes archZoomIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+@keyframes archSlideInTop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes archSlideInRight { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: translateX(0); } }
