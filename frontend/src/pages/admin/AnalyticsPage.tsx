@@ -58,11 +58,11 @@ export function AnalyticsPage() {
 
   useEffect(() => {
     if (selectedUserId) {
-      loadAnalytics(selectedUserId);
+      loadAnalytics(selectedUserId, selectedCertId);
     } else {
       setAnalytics(null);
     }
-  }, [selectedUserId]);
+  }, [selectedUserId, selectedCertId]);
 
   useEffect(() => {
     if (selectedBatchId) {
@@ -85,10 +85,10 @@ export function AnalyticsPage() {
     }
   };
 
-  const loadAnalytics = async (userId: string) => {
+  const loadAnalytics = async (userId: string, certId?: string) => {
     setLoadingAnalytics(true);
     try {
-      const data = await adminService.getLearnerAnalytics(userId);
+      const data = await adminService.getLearnerAnalytics(userId, certId);
       setAnalytics(data);
     } catch (err) {
       console.error('Failed to load analytics:', err);
@@ -259,45 +259,232 @@ export function AnalyticsPage() {
             </div>
           </div>
 
-          {/* Stats */}
+          {/* Premium Hero Stats */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <div className="card">
-              <div className="flex items-center gap-3">
-                <Clock className="h-8 w-8 text-blue-500" />
+            <div className="card group hover:scale-[1.02] transition-all border-l-4 border-blue-500">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-2xl group-hover:bg-blue-100 transition-colors">
+                  <Clock className="h-6 w-6 text-blue-600" />
+                </div>
                 <div>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">Total Time</p>
-                  <p className="text-xl font-bold text-gray-900 dark:text-white">{formatTime(analytics.totalTimeSec)}</p>
+                  <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Total Focus Time</p>
+                  <p className="text-2xl font-black text-gray-900 dark:text-white">{formatTime(analytics.totalTimeSec)}</p>
                 </div>
               </div>
             </div>
-            <div className="card">
-              <div className="flex items-center gap-3">
-                <BookOpen className="h-8 w-8 text-purple-500" />
+            <div className="card group hover:scale-[1.02] transition-all border-l-4 border-purple-500">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-purple-50 dark:bg-purple-900/20 rounded-2xl group-hover:bg-purple-100 transition-colors">
+                  <BookOpen className="h-6 w-6 text-purple-600" />
+                </div>
                 <div>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">Total Attempts</p>
-                  <p className="text-xl font-bold text-gray-900 dark:text-white">{analytics.totalAttempts}</p>
+                  <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Questions Solved</p>
+                  <p className="text-2xl font-black text-gray-900 dark:text-white">{analytics.totalAttempts}</p>
                 </div>
               </div>
             </div>
-            <div className="card">
-              <div className="flex items-center gap-3">
-                <BarChart3 className="h-8 w-8 text-green-500" />
+            <div className="card group hover:scale-[1.02] transition-all border-l-4 border-green-500">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-2xl group-hover:bg-green-100 transition-colors">
+                  <TrendingUp className="h-6 w-6 text-green-600" />
+                </div>
                 <div>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">Mock Tests</p>
-                  <p className="text-xl font-bold text-gray-900 dark:text-white">{analytics.mockTestCount}</p>
+                  <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Mock Average</p>
+                  <p className="text-2xl font-black text-gray-900 dark:text-white">{analytics.mockTestAvg || 0}%</p>
                 </div>
               </div>
             </div>
-            <div className="card">
-              <div className="flex items-center gap-3">
-                <Target className="h-8 w-8 text-orange-500" />
+            <div className="card group hover:scale-[1.02] transition-all border-l-4 border-orange-500">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-orange-50 dark:bg-orange-900/20 rounded-2xl group-hover:bg-orange-100 transition-colors">
+                  <Award className="h-6 w-6 text-orange-600" />
+                </div>
                 <div>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">Readiness</p>
-                  <p className="text-xl font-bold text-gray-900 dark:text-white">
-                    {analytics.readinessScore || 0}%
-                  </p>
+                  <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Readiness Score</p>
+                  <p className="text-2xl font-black text-gray-900 dark:text-white">{analytics.readinessScore}%</p>
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* Detailed Progression Tracker */}
+          <div className="mb-8">
+            <h2 className="text-xl font-black text-gray-900 dark:text-white mb-6 flex items-center gap-2">
+              <Zap className="h-6 w-6 text-primary-500" />
+              Module Progression Tracker
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {/* Learning Resources */}
+              <div className="card border-t-4 border-indigo-500">
+                <div className="flex justify-between items-start mb-4">
+                  <div className="p-2 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg">
+                    <BookOpen className="h-5 w-5 text-indigo-600" />
+                  </div>
+                  <span className="text-xl font-black text-indigo-600">
+                    {analytics.metrics?.learningResources.completed || 0}/{analytics.metrics?.learningResources.total || 10}
+                  </span>
+                </div>
+                <h3 className="font-bold text-gray-900 dark:text-white">Learning Resources</h3>
+                <p className="text-xs text-gray-500 mb-4">Total subtopics and lessons completed</p>
+                <div className="h-2 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-indigo-500 rounded-full transition-all duration-1000" 
+                    style={{ width: `${Math.min(100, ((analytics.metrics?.learningResources.completed || 0) / (analytics.metrics?.learningResources.total || 10)) * 100)}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Domains touched */}
+              <div className="card border-t-4 border-emerald-500">
+                <div className="flex justify-between items-start mb-4">
+                  <div className="p-2 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg">
+                    <Layers className="h-5 w-5 text-emerald-600" />
+                  </div>
+                  <span className="text-xl font-black text-emerald-600">
+                    {analytics.metrics?.domains.touched || 0}/{analytics.metrics?.domains.total || 12}
+                  </span>
+                </div>
+                <h3 className="font-bold text-gray-900 dark:text-white">Domain Coverage</h3>
+                <p className="text-xs text-gray-500 mb-4">Core certification domains attempted</p>
+                <div className="h-2 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-emerald-500 rounded-full transition-all duration-1000" 
+                    style={{ width: `${Math.min(100, ((analytics.metrics?.domains.touched || 0) / (analytics.metrics?.domains.total || 12)) * 100)}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Services touched */}
+              <div className="card border-t-4 border-sky-500">
+                <div className="flex justify-between items-start mb-4">
+                  <div className="p-2 bg-sky-50 dark:bg-sky-900/20 rounded-lg">
+                    <Users className="h-5 w-5 text-sky-600" />
+                  </div>
+                  <span className="text-xl font-black text-sky-600">
+                    {analytics.metrics?.services.touched || 0}
+                  </span>
+                </div>
+                <h3 className="font-bold text-gray-900 dark:text-white">Services Deep-Dive</h3>
+                <p className="text-xs text-gray-500 mb-4">Individual cloud services explored</p>
+                <div className="h-2 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-sky-500 rounded-full transition-all duration-1000" 
+                    style={{ width: `${Math.min(100, ((analytics.metrics?.services.touched || 0) / 60) * 100)}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Case Studies / Labs */}
+              <div className="card border-t-4 border-amber-500">
+                <div className="flex justify-between items-start mb-4">
+                  <div className="p-2 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
+                    <Zap className="h-5 w-5 text-amber-600" />
+                  </div>
+                  <span className="text-xl font-black text-amber-600">
+                    {analytics.metrics?.labs.created || 0}
+                  </span>
+                </div>
+                <h3 className="font-bold text-gray-900 dark:text-white">AI Case Studies</h3>
+                <p className="text-xs text-gray-500 mb-4">Hands-on lab scenarios generated</p>
+                <div className="flex items-center gap-2 mt-2">
+                  <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded">
+                    AVG SCORE: {analytics.metrics?.labs.avgScore || 0}%
+                  </span>
+                </div>
+              </div>
+
+              {/* Mock Tests */}
+              <div className="card border-t-4 border-rose-500">
+                <div className="flex justify-between items-start mb-4">
+                  <div className="p-2 bg-rose-50 dark:bg-rose-900/20 rounded-lg">
+                    <CheckCircle className="h-5 w-5 text-rose-600" />
+                  </div>
+                  <span className="text-xl font-black text-rose-600">
+                    {analytics.mockTestCount}
+                  </span>
+                </div>
+                <h3 className="font-bold text-gray-900 dark:text-white">Mock Exams</h3>
+                <p className="text-xs text-gray-500 mb-4">Full-length practice exams completed</p>
+                <div className="flex items-center gap-2 mt-2">
+                  <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded">
+                    SUCCESS RATE: {analytics.mockTestAvg || 0}%
+                  </span>
+                </div>
+              </div>
+
+              {/* Smart Practice */}
+              <div className="card border-t-4 border-violet-500">
+                <div className="flex justify-between items-start mb-4">
+                  <div className="p-2 bg-violet-50 dark:bg-violet-900/20 rounded-lg">
+                    <TrendingUp className="h-5 w-5 text-violet-600" />
+                  </div>
+                  <span className="text-xl font-black text-violet-600">
+                    {analytics.metrics?.smartPractice.accuracy || 0}%
+                  </span>
+                </div>
+                <h3 className="font-bold text-gray-900 dark:text-white">Smart Practice</h3>
+                <p className="text-xs text-gray-500 mb-4">Accuracy in targeted concept drills</p>
+                <div className="flex items-center gap-2 mt-2">
+                  <span className="text-[10px] font-bold text-violet-600 bg-violet-50 px-2 py-0.5 rounded">
+                    TIME: {formatTime(analytics.metrics?.smartPractice.timeSpentSec || 0)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Readiness Algorithm Breakdown */}
+          <div className="card bg-gradient-to-br from-gray-900 to-gray-800 text-white border-0 shadow-2xl mb-8 overflow-hidden relative">
+            <div className="absolute top-0 right-0 p-8 opacity-10">
+              <Target className="h-32 w-32" />
+            </div>
+            <h2 className="text-xl font-black mb-6 flex items-center gap-2 relative z-10">
+              <Award className="h-6 w-6 text-primary-400" />
+              Readiness Score Algorithm
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-8 relative z-10">
+              <div>
+                <div className="flex justify-between text-xs font-bold text-gray-400 mb-2">
+                  <span>MOCK EXAMS (50%)</span>
+                  <span>{analytics.readinessBreakdown?.mockExams || 0}%</span>
+                </div>
+                <div className="h-1.5 bg-gray-700 rounded-full overflow-hidden">
+                  <div className="h-full bg-blue-400" style={{ width: `${(analytics.readinessBreakdown?.mockExams || 0) * 2}%` }} />
+                </div>
+              </div>
+              <div>
+                <div className="flex justify-between text-xs font-bold text-gray-400 mb-2">
+                  <span>LABS/CASE STUDIES (20%)</span>
+                  <span>{analytics.readinessBreakdown?.labs || 0}%</span>
+                </div>
+                <div className="h-1.5 bg-gray-700 rounded-full overflow-hidden">
+                  <div className="h-full bg-amber-400" style={{ width: `${(analytics.readinessBreakdown?.labs || 0) * 5}%` }} />
+                </div>
+              </div>
+              <div>
+                <div className="flex justify-between text-xs font-bold text-gray-400 mb-2">
+                  <span>SMART PRACTICE (20%)</span>
+                  <span>{analytics.readinessBreakdown?.practice || 0}%</span>
+                </div>
+                <div className="h-1.5 bg-gray-700 rounded-full overflow-hidden">
+                  <div className="h-full bg-violet-400" style={{ width: `${(analytics.readinessBreakdown?.practice || 0) * 5}%` }} />
+                </div>
+              </div>
+              <div>
+                <div className="flex justify-between text-xs font-bold text-gray-400 mb-2">
+                  <span>CURRICULUM (10%)</span>
+                  <span>{analytics.readinessBreakdown?.curriculum || 0}%</span>
+                </div>
+                <div className="h-1.5 bg-gray-700 rounded-full overflow-hidden">
+                  <div className="h-full bg-emerald-400" style={{ width: `${(analytics.readinessBreakdown?.curriculum || 0) * 10}%` }} />
+                </div>
+              </div>
+            </div>
+            <div className="mt-8 pt-6 border-t border-gray-700 flex items-center justify-between">
+              <span className="text-gray-400 text-sm font-medium">Aggregated Readiness Probability</span>
+              <span className="text-3xl font-black text-primary-400 tracking-tighter">
+                {analytics.readinessScore}%
+              </span>
             </div>
           </div>
 
@@ -455,7 +642,8 @@ export function AnalyticsPage() {
             Select a learner or batch from the options above to view analytics.
           </p>
         </div>
-      )}
+      )
+}
     </div>
   );
 }

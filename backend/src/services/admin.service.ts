@@ -8,6 +8,7 @@ import { QuestionRepository } from '../repositories/question.repository';
 import { CertificationRepository } from '../repositories/certification.repository';
 import { NotFoundError, BadRequestError, ConflictError } from '../utils/errors';
 import logger from '../config/logger';
+import prisma from '../config/prisma';
 import { getAiProvider } from './ai/ai.factory';
 import * as XLSX from 'xlsx';
 
@@ -111,36 +112,193 @@ export class AdminService {
     return this.userRepo.findAll(page, limit, filters);
   }
 
-  async getLearnerAnalytics(userId: string) {
+  async getLearnerAnalytics(userId: string, certificationId?: string) {
     const user = await this.userRepo.findById(userId);
     if (!user || user.role !== 'LEARNER') {
       throw new NotFoundError('Learner not found');
     }
 
-    const [timeStats, topicAccuracy, topMistakes, mockTestCount, latestReadiness, userBatches] = await Promise.all([
+    const [timeStats, topicAccuracy, topMistakes, mockTestsRaw, latestReadiness, userBatches, profile, caseStudiesRaw] = await Promise.all([
       this.activityRepo.getTotalTimeSpent(userId),
       this.activityRepo.getTopicAccuracy(userId),
       this.mistakeRepo.getTopMistakeTopics(userId),
-      this.mockTestRepo.countByUser(userId),
+      this.mockTestRepo.getUserMockTestScores(userId, certificationId),
       this.readinessRepo.getLatest(userId),
       this.batchRepo.findBatchesByUser(userId),
+      prisma.userProfile.findUnique({ where: { userId } }),
+      prisma.caseStudyAttempt.findMany({ where: { userId } })
     ]);
+
+    // Static domain counts for core certifications (matched with cloudProviders.ts)
+    const STATIC_DOMAIN_COUNTS: Record<string, number> = {
+      'aws-clf': 4, 'aws-saa': 4, 'aws-sap': 4,
+      'az-900': 3, 'az-104': 5, 'az-305': 4,
+      'gcp-cdl': 4, 'gcp-ace': 5, 'gcp-pca': 6
+    };
+
+    // Filter by certification if provided
+    const mockTests = certificationId 
+      ? mockTestsRaw.filter((m: any) => m.certificationId === certificationId)
+      : mockTestsRaw;
+    
+    const caseStudies = certificationId
+      ? caseStudiesRaw.filter((c: any) => c.certificationId === certificationId)
+      : caseStudiesRaw;
+
+    // Calculate detailed progress from journeyState
+    let learningResourcesCompleted = 0;
+    let domainsTouched = new Set<string>();
+    let completedServicesCount = 0;
+    let learningResourcesTotal = 10;
+
+    if (profile && profile.journeyState) {
+      const state = profile.journeyState as any;
+      
+      // Topics/Resources
+      if (state.allProgress) {
+        if (certificationId) {
+          const certProgress = state.allProgress[certificationId];
+          if (certProgress && typeof certProgress === 'object') {
+            learningResourcesCompleted += Object.keys(certProgress).length;
+            Object.keys(certProgress).forEach(topicId => domainsTouched.add(topicId));
+          }
+        } else {
+          Object.values(state.allProgress).forEach((certProgress: any) => {
+            if (typeof certProgress === 'object') {
+              learningResourcesCompleted += Object.keys(certProgress).length;
+              Object.keys(certProgress).forEach(topicId => domainsTouched.add(topicId));
+            }
+          });
+        }
+      }
+
+      // Links
+      if (state.allLinksProgress) {
+        if (certificationId) {
+          const linkProgress = state.allLinksProgress[certificationId];
+          if (linkProgress && typeof linkProgress === 'object') {
+            learningResourcesCompleted += Object.keys(linkProgress).length;
+          }
+        } else {
+          Object.values(state.allLinksProgress).forEach((linkProgress: any) => {
+            if (typeof linkProgress === 'object') {
+              learningResourcesCompleted += Object.keys(linkProgress).length;
+            }
+          });
+        }
+      }
+
+      // Services
+      if (state.completedServices && Array.isArray(state.completedServices)) {
+        completedServicesCount = state.completedServices.length;
+      }
+
+      // Dynamic total calculation - SYNC with learner view
+      if (certificationId) {
+        // Priority 1: Static known certifications
+        if (STATIC_DOMAIN_COUNTS[certificationId]) {
+          learningResourcesTotal = STATIC_DOMAIN_COUNTS[certificationId];
+        } else {
+          // Priority 2: Try to find the actual syllabus in cache (for AI generated certs)
+          const cachedSyllabus = await prisma.aiResponseCache.findUnique({
+            where: {
+              referenceId_promptType: {
+                referenceId: `syllabus_${certificationId}`,
+                promptType: 'AI_CERT_SYLLABUS'
+              }
+            }
+          });
+
+          if (cachedSyllabus && (cachedSyllabus.response as any).domains) {
+            learningResourcesTotal = (cachedSyllabus.response as any).domains.length;
+          } else {
+            // Priority 3: Fallback to topic counts in DB
+            const uniqueTopics = await prisma.question.groupBy({
+              by: ['topic'],
+              where: { certificationId, deletedAt: null },
+            });
+            learningResourcesTotal = uniqueTopics.length > 0 ? uniqueTopics.length : 5;
+          }
+        }
+      } else {
+        const certCount = state.startedCertIds?.length || 1;
+        learningResourcesTotal = certCount * 5; // Aggregated view
+      }
+      
+      // Ensure total is at least as much as completed
+      if (learningResourcesCompleted > learningResourcesTotal) {
+        learningResourcesTotal = learningResourcesCompleted;
+      }
+    }
+
+    // Extract domains from activity logs
+    topicAccuracy.forEach((t: any) => {
+      if (t.total > 0) {
+        domainsTouched.add(t.topic);
+      }
+    });
+
+    const mockTestAvg = mockTests.length > 0 
+      ? mockTests.reduce((acc: number, m: any) => {
+          const len = m._count?.attempts > 0 ? m._count.attempts : 30;
+          return acc + (m.totalScore / len) * 100;
+        }, 0) / mockTests.length 
+      : 0;
+
+    const labsAvgScore = caseStudies.length > 0
+      ? caseStudies.reduce((acc: number, c: any) => acc + c.score, 0) / caseStudies.length
+      : 0;
+
+    const practiceAccuracy = topicAccuracy.length > 0 
+      ? Math.round(topicAccuracy.reduce((acc: number, t: any) => acc + t.accuracy, 0) / topicAccuracy.length) 
+      : 0;
 
     return {
       username: user.username,
       learningType: user.learningType || 'SELF',
       totalTimeSec: timeStats.totalTimeSec,
       totalAttempts: timeStats.totalAttempts,
-      mockTestCount,
+      mockTestCount: mockTests.length,
+      mockTestAvg: Math.round(mockTestAvg),
       readinessScore: latestReadiness?.score || 0,
       readinessStatus: latestReadiness?.status || 'not_ready',
       topicAccuracy,
       weakTopics: topMistakes,
-      batches: userBatches.map((b) => ({
+      batches: userBatches.map((b: any) => ({
         id: b.id,
         batchName: b.batchName,
         certificationName: b.certification.name,
       })),
+      // New Detailed Metrics
+      metrics: {
+        learningResources: {
+          completed: learningResourcesCompleted,
+          total: learningResourcesTotal, 
+        },
+        domains: {
+          touched: domainsTouched.size,
+          total: 12, 
+        },
+        services: {
+          touched: completedServicesCount || Math.round(domainsTouched.size * 1.2), 
+          total: 20, 
+        },
+        labs: {
+          created: caseStudies.length,
+          avgScore: Math.round(labsAvgScore),
+        },
+        smartPractice: {
+          timeSpentSec: timeStats.totalTimeSec,
+          accuracy: practiceAccuracy
+        }
+      },
+      // Readiness breakdown for the tracker
+      readinessBreakdown: {
+        mockExams: Math.round(mockTestAvg * 0.5), 
+        labs: Math.round(labsAvgScore * 0.2), 
+        practice: Math.round(practiceAccuracy * 0.2), 
+        curriculum: Math.min(10, learningResourcesCompleted * 0.5), 
+      }
     };
   }
 

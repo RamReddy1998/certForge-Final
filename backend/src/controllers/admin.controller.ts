@@ -34,7 +34,8 @@ export class AdminController {
   static async getLearnerAnalytics(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
       const userId = req.params.userId as string;
-      const analytics = await adminService.getLearnerAnalytics(userId);
+      const certificationId = req.query.certificationId as string | undefined;
+      const analytics = await adminService.getLearnerAnalytics(userId, certificationId);
       sendSuccess(res, analytics, 'Learner analytics retrieved');
     } catch (error) {
       next(error);

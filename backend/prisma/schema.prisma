@@ -7,37 +7,24 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role {
-  LEARNER
-  ADMIN
-}
-
-enum LearningType {
-  BATCH
-  SELF
-}
-
 model User {
-  id           String       @id @default(uuid())
-  username     String       @unique
-  passwordHash String       @map("password_hash")
-  role         Role         @default(LEARNER)
-  learningType LearningType @default(SELF) @map("learning_type")
-  createdAt    DateTime     @default(now()) @map("created_at")
-  updatedAt    DateTime     @updatedAt @map("updated_at")
-
-  sessions            Session[]
-  mockTests           MockTest[]
-  mistakeLogs         MistakeLog[]
-  readinessScores     ReadinessScore[]
-  batchParticipants   BatchParticipant[]
-  learnerActivityLogs LearnerActivityLog[]
-
-  createdBatches        Batch[]          @relation("AdminBatches")
-  createdCertifications Certification[]  @relation("AdminCertifications")
+  id                    String               @id @default(uuid())
+  username              String               @unique
+  passwordHash          String               @map("password_hash")
+  role                  Role                 @default(LEARNER)
+  learningType          LearningType         @default(SELF) @map("learning_type")
+  createdAt             DateTime             @default(now()) @map("created_at")
+  updatedAt             DateTime             @updatedAt @map("updated_at")
+  batchParticipants     BatchParticipant[]
+  createdBatches        Batch[]              @relation("AdminBatches")
   caseStudyAttempts     CaseStudyAttempt[]
-
-  profile             UserProfile?
+  createdCertifications Certification[]      @relation("AdminCertifications")
+  learnerActivityLogs   LearnerActivityLog[]
+  mistakeLogs           MistakeLog[]
+  mockTests             MockTest[]
+  readinessScores       ReadinessScore[]
+  sessions              Session[]
+  profile               UserProfile?
 
   @@map("users")
 }
@@ -48,100 +35,86 @@ model Session {
   refreshToken String   @map("refresh_token")
   expiresAt    DateTime @map("expires_at")
   createdAt    DateTime @default(now()) @map("created_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("sessions")
 }
 
 model Certification {
-  id          String    @id @default(uuid())
-  name        String    @unique
-  description String    @default("")
-  examDate    DateTime? @map("exam_date")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
-  adminId     String?   @map("admin_id")
-
-  questions       Question[]
-  mockTests       MockTest[]
+  id              String           @id @default(uuid())
+  name            String           @unique
+  description     String           @default("")
+  examDate        DateTime?        @map("exam_date")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  adminId         String?          @map("admin_id")
   batches         Batch[]
+  admin           User?            @relation("AdminCertifications", fields: [adminId], references: [id])
+  mockTests       MockTest[]
+  questions       Question[]
   readinessScores ReadinessScore[]
-  admin           User?          @relation("AdminCertifications", fields: [adminId], references: [id], onDelete: SetNull)
 
   @@index([adminId])
   @@map("certifications")
 }
 
 model Question {
-  id              String   @id @default(uuid())
-  certificationId String   @map("certification_id")
-  questionText    String   @map("question_text")
-
-  questionHash    String   @unique @map("question_hash") // prevent duplicates
-
-  options         Json
-  correctAnswer   String   @map("correct_answer")
-  difficulty      String   @default("medium")
-  topic           String   @default("")
-  source          String   @default("seed")
-  isVerified      Boolean  @default(false) @map("is_verified")
-
-  deletedAt       DateTime? @map("deleted_at") // soft delete
-
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
-
-  certification Certification @relation(fields: [certificationId], references: [id], onDelete: Cascade)
-
-  mockTestAttempts   MockTestAttempt[]
-  mistakeLogs        MistakeLog[]
+  id                  String               @id @default(uuid())
+  certificationId     String               @map("certification_id")
+  questionText        String               @map("question_text")
+  questionHash        String               @unique @map("question_hash")
+  options             Json
+  correctAnswer       String               @map("correct_answer")
+  difficulty          String               @default("medium")
+  topic               String               @default("")
+  source              String               @default("seed")
+  isVerified          Boolean              @default(false) @map("is_verified")
+  deletedAt           DateTime?            @map("deleted_at")
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
   learnerActivityLogs LearnerActivityLog[]
+  mistakeLogs         MistakeLog[]
+  mockTestAttempts    MockTestAttempt[]
+  certification       Certification        @relation(fields: [certificationId], references: [id], onDelete: Cascade)
 
   @@index([certificationId])
   @@index([topic])
   @@index([difficulty])
   @@index([certificationId, topic])
   @@index([certificationId, difficulty])
-
   @@map("questions")
 }
 
 model MockTest {
-  id              String    @id @default(uuid())
-  userId          String    @map("user_id")
-  mockName        String    @map("mock_name")
-  certificationId String    @map("certification_id")
-  totalScore      Float     @default(0) @map("total_score")
-  startedAt       DateTime  @default(now()) @map("started_at")
-  completedAt     DateTime? @map("completed_at")
-
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  certification Certification @relation(fields: [certificationId], references: [id], onDelete: Cascade)
-
-  attempts MockTestAttempt[]
+  id              String            @id @default(uuid())
+  userId          String            @map("user_id")
+  mockName        String            @map("mock_name")
+  certificationId String            @map("certification_id")
+  totalScore      Float             @default(0) @map("total_score")
+  startedAt       DateTime          @default(now()) @map("started_at")
+  completedAt     DateTime?         @map("completed_at")
+  attempts        MockTestAttempt[]
+  certification   Certification     @relation(fields: [certificationId], references: [id], onDelete: Cascade)
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([certificationId])
-
   @@map("mock_tests")
 }
 
 model MockTestAttempt {
-  id           String  @id @default(uuid())
-  mockTestId   String  @map("mock_test_id")
-  questionId   String  @map("question_id")
-  userAnswer   String  @default("") @map("user_answer")
-  isCorrect    Boolean @default(false) @map("is_correct")
-  timeSpentSec Int     @default(0) @map("time_spent_sec")
-
-  mockTest MockTest @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
-  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  id           String   @id @default(uuid())
+  mockTestId   String   @map("mock_test_id")
+  questionId   String   @map("question_id")
+  userAnswer   String   @default("") @map("user_answer")
+  isCorrect    Boolean  @default(false) @map("is_correct")
+  timeSpentSec Int      @default(0) @map("time_spent_sec")
+  mockTest     MockTest @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
+  question     Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@index([mockTestId])
   @@index([questionId])
-
   @@map("mock_test_attempts")
 }
 
@@ -151,9 +124,8 @@ model MistakeLog {
   questionId      String   @map("question_id")
   mistakeCount    Int      @default(1) @map("mistake_count")
   lastAttemptedAt DateTime @default(now()) @map("last_attempted_at")
-
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  question        Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, questionId])
   @@index([userId])
@@ -161,38 +133,34 @@ model MistakeLog {
 }
 
 model ReadinessScore {
-  id              String   @id @default(uuid())
-  userId          String   @map("user_id")
-  certificationId String?  @map("certification_id")
-  score           Float    @default(0)
-  status          String   @default("not_ready")
-  calculatedAt    DateTime @default(now()) @map("calculated_at")
-
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  certification Certification? @relation(fields: [certificationId], references: [id], onDelete: SetNull)
+  id              String         @id @default(uuid())
+  userId          String         @map("user_id")
+  certificationId String?        @map("certification_id")
+  score           Float          @default(0)
+  status          String         @default("not_ready")
+  calculatedAt    DateTime       @default(now()) @map("calculated_at")
+  certification   Certification? @relation(fields: [certificationId], references: [id])
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([certificationId])
-
   @@map("readiness_scores")
 }
 
 model Batch {
-  id              String    @id @default(uuid())
-  batchName       String    @map("batch_name")
-  certificationId String    @map("certification_id")
-  startTime       DateTime? @map("start_time")
-  endTime         DateTime? @map("end_time")
-  createdAt       DateTime  @default(now()) @map("created_at")
-  adminId         String?   @map("admin_id")
-
-  certification Certification @relation(fields: [certificationId], references: [id], onDelete: Cascade)
-  participants  BatchParticipant[]
-  admin         User?         @relation("AdminBatches", fields: [adminId], references: [id], onDelete: SetNull)
+  id              String             @id @default(uuid())
+  batchName       String             @map("batch_name")
+  certificationId String             @map("certification_id")
+  startTime       DateTime?          @map("start_time")
+  endTime         DateTime?          @map("end_time")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  adminId         String?            @map("admin_id")
+  participants    BatchParticipant[]
+  admin           User?              @relation("AdminBatches", fields: [adminId], references: [id])
+  certification   Certification      @relation(fields: [certificationId], references: [id], onDelete: Cascade)
 
   @@index([certificationId])
   @@index([adminId])
-
   @@map("batches")
 }
 
@@ -201,12 +169,10 @@ model BatchParticipant {
   batchId  String   @map("batch_id")
   userId   String   @map("user_id")
   joinedAt DateTime @default(now()) @map("joined_at")
-
-  batch Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  batch    Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([batchId, userId])
-
   @@map("batch_participants")
 }
 
@@ -218,14 +184,12 @@ model LearnerActivityLog {
   isCorrect    Boolean  @default(false) @map("is_correct")
   topic        String   @default("")
   createdAt    DateTime @default(now()) @map("created_at")
-
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  question     Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([questionId])
   @@index([userId, createdAt])
-
   @@map("learner_activity_logs")
 }
 
@@ -237,7 +201,6 @@ model AiResponseCache {
   createdAt   DateTime @default(now()) @map("created_at")
 
   @@unique([referenceId, promptType])
-
   @@map("ai_response_cache")
 }
 
@@ -246,7 +209,6 @@ model UserProfile {
   userId       String   @unique @map("user_id")
   journeyState Json     @default("{}") @map("journey_state")
   updatedAt    DateTime @updatedAt @map("updated_at")
-
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_profiles")
@@ -263,9 +225,18 @@ model CaseStudyAttempt {
   totalScenarios  Int      @map("total_scenarios")
   params          Json
   createdAt       DateTime @default(now()) @map("created_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("case_study_attempts")
+}
+
+enum Role {
+  LEARNER
+  ADMIN
+}
+
+enum LearningType {
+  BATCH
+  SELF
 }

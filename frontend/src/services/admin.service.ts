@@ -14,8 +14,10 @@ export const adminService = {
     return res.data;
   },
 
-  async getLearnerAnalytics(userId: string): Promise<LearnerAnalytics> {
-    const res = await api.get<ApiResponse<LearnerAnalytics>>(`/admin/learners/${userId}/analytics`);
+  async getLearnerAnalytics(userId: string, certificationId?: string): Promise<LearnerAnalytics> {
+    const res = await api.get<ApiResponse<LearnerAnalytics>>(`/admin/learners/${userId}/analytics`, {
+      params: { certificationId }
+    });
     return res.data.data;
   },
 

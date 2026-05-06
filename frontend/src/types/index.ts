@@ -166,12 +166,26 @@ export interface LearnerAnalytics {
   totalTimeSec: number;
   totalAttempts: number;
   mockTestCount: number;
+  mockTestAvg?: number;
   readinessScore: number;
   readinessStatus: string;
   readinessHistory?: Array<{ score: number; date: string }>;
   topicAccuracy: TopicAccuracy[];
   weakTopics: Array<{ topic: string; count: number; totalMistakes: number }>;
   batches?: Array<{ id: string; batchName: string; certificationName: string }>;
+  metrics?: {
+    learningResources: { completed: number; total: number };
+    domains: { touched: number; total: number };
+    services: { touched: number; total: number };
+    labs: { created: number; avgScore: number };
+    smartPractice: { timeSpentSec: number; accuracy: number };
+  };
+  readinessBreakdown?: {
+    mockExams: number;
+    labs: number;
+    practice: number;
+    curriculum: number;
+  };
 }
 
 export interface Batch {

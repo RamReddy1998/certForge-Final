@@ -72,7 +72,13 @@ export class MockTestRepository {
 
     return prisma.mockTest.findMany({
       where,
-      select: { totalScore: true, completedAt: true, startedAt: true, _count: { select: { attempts: true } } },
+      select: { 
+        totalScore: true, 
+        completedAt: true, 
+        startedAt: true, 
+        certificationId: true,
+        _count: { select: { attempts: true } } 
+      },
       orderBy: { completedAt: 'asc' },
     });
   }
